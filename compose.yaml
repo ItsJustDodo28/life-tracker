@@ -1,0 +1,72 @@
+name: life-tracker
+
+services:
+  db:
+    image: localhost:5000/life-tracker/db@sha256:d102fda32f7e70d67d856080f9acdf9ce79a9a688f88507f30b3b013bdb4af66
+    environment:
+      MYSQL_DATABASE: life_tracker
+      MYSQL_USER: life_tracker_app
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql-root-password
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql-app-password
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - "/root/.config/life-tracker/mysql/root-password:/run/secrets/mysql-root-password:ro,Z"
+      - "/root/.config/life-tracker/mysql/app-password:/run/secrets/mysql-app-password:ro,Z"
+    networks:
+      - data
+    restart: unless-stopped
+
+  api:
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    image: localhost:5000/life-tracker/api@sha256:b6b8130f345c82cc8dec869523e136dafbc705347b6b4212b2a1d3de861d26cc
+    depends_on:
+      - db
+    environment:
+      DB_HOST: db
+    volumes:
+      - "/root/.config/life-tracker/mysql/api-db-password:/run/secrets/mysql-app-password:ro,Z"
+      - "/root/.config/life-tracker/trust/mysql-public.pem:/run/trust/mysql-public.pem:ro,Z"
+    networks:
+      data: {}
+      web:
+        aliases:
+          - life-tracker-api
+    restart: unless-stopped
+
+  frontend:
+    read_only: true
+    tmpfs:
+      - "/tmp:mode=1777"
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    image: localhost:5000/life-tracker/frontend@sha256:35c7becbaa74174129f9db47d04dd4afb387ac880ca4c65ab5d2e2254c6b8de3
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "10.0.2.15:80:8080"
+      - "10.0.2.15:443:8443"
+    volumes:
+      - ./frontend/nginx.preview.conf:/etc/nginx/conf.d/default.conf:ro,Z
+      - /root/.config/life-tracker/tls/server.crt:/run/life-tracker-server.crt:ro,Z
+      - /root/.config/life-tracker/tls/server.key:/run/life-tracker-server.key:ro,Z
+    networks:
+      - web
+    restart: unless-stopped
+
+networks:
+  data:
+    internal: true
+  web: {}
+
+volumes:
+  mysql-data:
+    external: true
+    name: life-tracker-mysql

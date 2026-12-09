@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+.local/
+secrets/
+backups/
+*.key
+*.pem
+*.p12
+*.pfx
+*.gpg
+*.log
+*.tar.gz
+dump.sql*

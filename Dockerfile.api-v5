@@ -1,0 +1,20 @@
+FROM debian:trixie-slim AS patch
+
+WORKDIR /tmp/patch
+RUN set -eu; \
+    apt-get update; \
+    apt-get download 'libssl3t64=3.5.10-1~deb13u1'; \
+    set -- ./libssl3t64_*.deb; \
+    test "$#" -eq 1; \
+    deb="$1"; \
+    status=/overlay/var/lib/dpkg/status.d; \
+    mkdir -p "$status"; \
+    dpkg-deb --extract "$deb" /overlay; \
+    dpkg-deb --field "$deb" > "$status/libssl3t64"; \
+    dpkg-deb --control "$deb" /tmp/ssl-control; \
+    cp /tmp/ssl-control/md5sums "$status/libssl3t64.md5sums"; \
+    cd /overlay; \
+    md5sum --check --quiet var/lib/dpkg/status.d/libssl3t64.md5sums
+
+FROM localhost:5000/life-tracker/api:v3
+COPY --from=patch /overlay/ /

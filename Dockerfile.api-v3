@@ -1,0 +1,14 @@
+FROM localhost:5000/life-tracker/api:v2 AS previous
+FROM gcr.io/distroless/nodejs24-debian13:nonroot
+
+WORKDIR /app
+COPY --from=previous /app/ /app/
+
+ENV NODE_ENV=production
+USER 1000:1000
+EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+CMD ["server.js"]

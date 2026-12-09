@@ -1,0 +1,33 @@
+services:
+  db:
+    labels:
+      docker-volume-backup.exec-label: life-tracker-db
+      docker-volume-backup.archive-pre: /bin/bash /usr/local/bin/dump-life-tracker.sh
+      docker-volume-backup.archive-post: /bin/rm -f /backup-dump/dump.sql
+    volumes:
+      - ./dump-life-tracker.sh:/usr/local/bin/dump-life-tracker.sh:ro,Z
+      - backup-dump:/backup-dump
+
+  backup:
+    image: offen/docker-volume-backup:v2@sha256:9b611d0a0f87add85a05ad7e13110f6d64363da8515da7103fc564a77d079c3f
+    restart: unless-stopped
+    network_mode: none
+    environment:
+      TZ: Africa/Cairo
+      BACKUP_CRON_EXPRESSION: "0 2 * * *"
+      BACKUP_FILENAME: "life-tracker-%Y-%m-%dT%H-%M-%S.tar.gz"
+      BACKUP_LATEST_SYMLINK: latest.tar.gz
+      BACKUP_RETENTION_DAYS: "7"
+      BACKUP_PRUNING_PREFIX: life-tracker-
+      BACKUP_SOURCES: /backup/mysql/dump.sql
+      BACKUP_STOP_DURING_BACKUP_LABEL: life-tracker-backup
+      BACKUP_STOP_DURING_BACKUP_NO_RESTART_LABEL: life-tracker-backup
+      EXEC_LABEL: life-tracker-db
+      EXEC_FORWARD_OUTPUT: "true"
+    volumes:
+      - backup-dump:/backup/mysql:ro
+      - /var/backups/life-tracker:/archive:Z
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+volumes:
+  backup-dump:
